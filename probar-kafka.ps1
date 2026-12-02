@@ -19,7 +19,7 @@ Write-Host "`n[1/6] Creando Tópico Dinámico '$testTopicName' en ms-vidasalud-a
 $createTopicBody = @{
     name = $testTopicName
     partitions = 3
-    replicationFactor = 1
+    replicationFactor = 3
     retentionMs = 604800000
     cleanupPolicy = "delete"
 } | ConvertTo-Json

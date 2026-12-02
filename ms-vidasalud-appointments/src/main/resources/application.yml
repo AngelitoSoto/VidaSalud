@@ -5,10 +5,10 @@ spring:
   application:
     name: ms-vidasalud-appointments
   datasource:
-    url: jdbc:h2:mem:vidasalud_appointments_db;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
-    driverClassName: org.h2.Driver
-    username: sa
-    password: 
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:vidasalud_appointments}?sslmode=require}
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:org.postgresql.Driver}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: update
@@ -16,10 +16,6 @@ spring:
     properties:
       hibernate:
         format_sql: true
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   rabbitmq:
@@ -37,8 +33,8 @@ app:
     topics:
       telemetry: vidasalud.telemetry.appointments
       audit: vidasalud.audit.logs
-    partitions: 3
-    replication-factor: 1
+    partitions: ${KAFKA_PARTITIONS:3}
+    replication-factor: ${KAFKA_REPLICATION_FACTOR:3}
   rabbitmq:
     exchanges:
       topic: cmd.topic

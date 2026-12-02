@@ -57,7 +57,7 @@ export class AuditComponent implements OnInit {
   kafkaConsumerGroups: KafkaGroupItem[] = [];
   newKafkaTopicName: string = 'vidasalud.telemetry.urgencias';
   newKafkaTopicPartitions: number = 3;
-  newKafkaTopicReplication: number = 1;
+  newKafkaTopicReplication: number = 3;
   newKafkaTopicRetentionDays: number = 7;
 
   public get ec2Host(): string {
@@ -421,10 +421,22 @@ export class AuditComponent implements OnInit {
     this.cdr.detectChanges();
   }
 
-  loadKafkaTopics(): void {
+  loadKafkaTopics(forceReplace: boolean = false): void {
     this.http.get<KafkaTopicItem[]>(`${this.gatewayUrl}/api/admin/kafka/topics`).subscribe({
       next: (topics) => {
-        this.kafkaTopics = topics;
+        if (forceReplace) {
+          this.kafkaTopics = topics;
+        } else {
+          // Fusionar preservando los tópicos creados para evitar que desaparezcan mientras Zookeeper propaga metadatos
+          const map = new Map<string, KafkaTopicItem>();
+          for (const t of this.kafkaTopics) {
+            map.set(t.name.toLowerCase(), t);
+          }
+          for (const t of topics) {
+            map.set(t.name.toLowerCase(), t);
+          }
+          this.kafkaTopics = Array.from(map.values());
+        }
         this.cdr.detectChanges();
       },
       error: (err) => {
@@ -503,7 +515,7 @@ export class AuditComponent implements OnInit {
         this.cdr.detectChanges();
 
         // Sincronizar en segundo plano con el cluster tras propagación
-        setTimeout(() => this.loadKafkaTopics(), 1200);
+        setTimeout(() => this.loadKafkaTopics(false), 2000);
       },
       error: (err) => {
         if (err.status && err.status !== 0) {
@@ -518,7 +530,7 @@ export class AuditComponent implements OnInit {
             this.handleKafkaSuccess(`Crear Tópico '${payload.name}' (Local)`, res?.message || 'Tópico creado.');
             this.newKafkaTopicName = 'vidasalud.telemetry.' + Math.floor(100 + Math.random() * 900);
             this.cdr.detectChanges();
-            setTimeout(() => this.loadKafkaTopics(), 1200);
+            setTimeout(() => this.loadKafkaTopics(true), 1500);
           },
           error: (directErr) => this.handleKafkaError('Crear Tópico Kafka', directErr)
         });
@@ -540,7 +552,7 @@ export class AuditComponent implements OnInit {
       next: (res) => {
         this.handleKafkaSuccess(`Eliminar Tópico '${topicName}'`, res?.message || 'Tópico eliminado.');
         this.cdr.detectChanges();
-        setTimeout(() => this.loadKafkaTopics(), 1200);
+        setTimeout(() => this.loadKafkaTopics(true), 1500);
       },
       error: (err) => {
         if (err.status && err.status !== 0) {
@@ -553,7 +565,7 @@ export class AuditComponent implements OnInit {
           next: (res) => {
             this.handleKafkaSuccess(`Eliminar Tópico '${topicName}' (Local)`, res?.message || 'Tópico eliminado.');
             this.cdr.detectChanges();
-            setTimeout(() => this.loadKafkaTopics(), 1200);
+            setTimeout(() => this.loadKafkaTopics(true), 1500);
           },
           error: (directErr) => {
             this.kafkaTopics = previousTopics;

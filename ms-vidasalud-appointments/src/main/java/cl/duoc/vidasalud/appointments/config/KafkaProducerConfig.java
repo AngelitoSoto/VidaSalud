@@ -33,7 +33,7 @@ public class KafkaProducerConfig {
     @Value("${app.kafka.partitions:3}")
     private int partitions;
 
-    @Value("${app.kafka.replication-factor:1}")
+    @Value("${app.kafka.replication-factor:3}")
     private short replicationFactor;
 
     @Bean

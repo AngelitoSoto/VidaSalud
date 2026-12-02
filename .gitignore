@@ -17,3 +17,7 @@ Thumbs.db
 *.log
 .angular/
 **/.angular/
+
+# Environment & secrets
+.env
+*.pem

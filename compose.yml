@@ -1,34 +1,142 @@
 ﻿services:
-  
-  zookeeper:
+
+  # =========================================================================
+  # CLÚSTER ZOOKEEPER (3 NODOS)
+  # =========================================================================
+  zookeeper-1:
     image: confluentinc/cp-zookeeper:7.3.0
-    container_name: zookeeper
+    container_name: zookeeper-1
+    hostname: zookeeper-1
     environment:
+      ZOOKEEPER_SERVER_ID: 1
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_INIT_LIMIT: 5
+      ZOOKEEPER_SYNC_LIMIT: 2
+      ZOOKEEPER_SERVERS: zookeeper-1:2888:3888;zookeeper-2:2888:3888;zookeeper-3:2888:3888
+      KAFKA_OPTS: "-Xms128m -Xmx256m"
     ports:
       - "2181:2181"
     networks:
       - vidasalud-network
     restart: unless-stopped
 
-  kafka:
+  zookeeper-2:
+    image: confluentinc/cp-zookeeper:7.3.0
+    container_name: zookeeper-2
+    hostname: zookeeper-2
+    environment:
+      ZOOKEEPER_SERVER_ID: 2
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_INIT_LIMIT: 5
+      ZOOKEEPER_SYNC_LIMIT: 2
+      ZOOKEEPER_SERVERS: zookeeper-1:2888:3888;zookeeper-2:2888:3888;zookeeper-3:2888:3888
+      KAFKA_OPTS: "-Xms128m -Xmx256m"
+    ports:
+      - "2182:2181"
+    networks:
+      - vidasalud-network
+    restart: unless-stopped
+
+  zookeeper-3:
+    image: confluentinc/cp-zookeeper:7.3.0
+    container_name: zookeeper-3
+    hostname: zookeeper-3
+    environment:
+      ZOOKEEPER_SERVER_ID: 3
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_INIT_LIMIT: 5
+      ZOOKEEPER_SYNC_LIMIT: 2
+      ZOOKEEPER_SERVERS: zookeeper-1:2888:3888;zookeeper-2:2888:3888;zookeeper-3:2888:3888
+      KAFKA_OPTS: "-Xms128m -Xmx256m"
+    ports:
+      - "2183:2181"
+    networks:
+      - vidasalud-network
+    restart: unless-stopped
+
+  # =========================================================================
+  # CLÚSTER APACHE KAFKA (3 BROKERS - FACTOR DE REPLICACIÓN 3)
+  # =========================================================================
+  kafka-1:
     image: confluentinc/cp-kafka:7.3.0
-    container_name: kafka
+    container_name: kafka-1
+    hostname: kafka-1
     depends_on:
-      - zookeeper
+      - zookeeper-1
+      - zookeeper-2
+      - zookeeper-3
     ports:
       - "9092:9092"
-      - "29092:29092"
     environment:
       KAFKA_BROKER_ID: 1
-      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper:2181'
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper-1:2181,zookeeper-2:2181,zookeeper-3:2181'
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_JVM_PERFORMANCE_OPTS: "-Xms256m -Xmx512m"
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-1:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_JVM_PERFORMANCE_OPTS: "-Xms192m -Xmx384m"
+    networks:
+      - vidasalud-network
+    restart: unless-stopped
+
+  kafka-2:
+    image: confluentinc/cp-kafka:7.3.0
+    container_name: kafka-2
+    hostname: kafka-2
+    depends_on:
+      - zookeeper-1
+      - zookeeper-2
+      - zookeeper-3
+    ports:
+      - "9093:9093"
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper-1:2181,zookeeper-2:2181,zookeeper-3:2181'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-2:29092,PLAINTEXT_HOST://localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_JVM_PERFORMANCE_OPTS: "-Xms192m -Xmx384m"
+    networks:
+      - vidasalud-network
+    restart: unless-stopped
+
+  kafka-3:
+    image: confluentinc/cp-kafka:7.3.0
+    container_name: kafka-3
+    hostname: kafka-3
+    depends_on:
+      - zookeeper-1
+      - zookeeper-2
+      - zookeeper-3
+    ports:
+      - "9094:9094"
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper-1:2181,zookeeper-2:2181,zookeeper-3:2181'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-3:29092,PLAINTEXT_HOST://localhost:9094
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_JVM_PERFORMANCE_OPTS: "-Xms192m -Xmx384m"
     networks:
       - vidasalud-network
     restart: unless-stopped
@@ -37,31 +145,72 @@
     image: provectuslabs/kafka-ui:latest
     container_name: kafka-ui
     depends_on:
-      - kafka
+      - kafka-1
+      - kafka-2
+      - kafka-3
     ports:
       - "8090:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: 'VidaSalud-Kafka-Cluster'
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: 'kafka:29092'
-      KAFKA_CLUSTERS_0_ZOOKEEPER: 'zookeeper:2181'
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: 'kafka-1:29092,kafka-2:29092,kafka-3:29092'
+      KAFKA_CLUSTERS_0_ZOOKEEPER: 'zookeeper-1:2181,zookeeper-2:2181,zookeeper-3:2181'
     networks:
       - vidasalud-network
     restart: unless-stopped
 
-  # --- SERVICIOS RABBITMQ Y MICROSERVICIOS EXISTENTES ---
-  rabbitmq:
+  # =========================================================================
+  # CLÚSTER RABBITMQ (2 NODOS)
+  # =========================================================================
+  rabbitmq-1:
     image: rabbitmq:3-management
-    container_name: rabbitmq
+    container_name: rabbitmq-1
+    hostname: rabbitmq-1
     ports:
       - "5672:5672"
       - "15672:15672"
     environment:
       - RABBITMQ_DEFAULT_USER=guest
       - RABBITMQ_DEFAULT_PASS=guest
+      - RABBITMQ_ERLANG_COOKIE=VIDASALUD_CLUSTER_SECRET_COOKIE
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     networks:
       - vidasalud-network
     restart: unless-stopped
 
+  rabbitmq-2:
+    image: rabbitmq:3-management
+    container_name: rabbitmq-2
+    hostname: rabbitmq-2
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+      - RABBITMQ_ERLANG_COOKIE=VIDASALUD_CLUSTER_SECRET_COOKIE
+    entrypoint: >
+      /bin/bash -c "
+      docker-entrypoint.sh rabbitmq-server &
+      sleep 10;
+      until rabbitmqctl status >/dev/null 2>&1; do sleep 3; done;
+      if ! rabbitmqctl cluster_status 2>/dev/null | grep -q 'rabbit@rabbitmq-1'; then
+        rabbitmqctl stop_app && rabbitmqctl reset && rabbitmqctl join_cluster rabbit@rabbitmq-1 && rabbitmqctl start_app;
+      fi;
+      wait"
+    networks:
+      - vidasalud-network
+    restart: unless-stopped
+
+  # =========================================================================
+  # MICROSERVICIOS VIDASALUD
+  # =========================================================================
   ms-vidasalud-appointments:
     build:
       context: ./ms-vidasalud-appointments
@@ -71,14 +220,25 @@
       - "8081:8081"
     environment:
       - SERVER_PORT=8081
-      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_HOST=rabbitmq-1
       - RABBITMQ_PORT=5672
       - RABBITMQ_USER=guest
       - RABBITMQ_PASS=guest
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - SPRING_RABBITMQ_ADDRESSES=rabbitmq-1:5672,rabbitmq-2:5672
+      - KAFKA_BOOTSTRAP_SERVERS=kafka-1:29092,kafka-2:29092,kafka-3:29092
+      - KAFKA_PARTITIONS=3
+      - KAFKA_REPLICATION_FACTOR=3
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT:-5432}
+      - DB_NAME=${DB_NAME_APPOINTMENTS:-vidasalud_appointments}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
     depends_on:
-      - rabbitmq
-      - kafka
+      - rabbitmq-1
+      - rabbitmq-2
+      - kafka-1
+      - kafka-2
+      - kafka-3
     networks:
       - vidasalud-network
     restart: unless-stopped
@@ -92,6 +252,11 @@
       - "8083:8083"
     environment:
       - SERVER_PORT=8083
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT:-5432}
+      - DB_NAME=${DB_NAME_CATALOG:-vidasalud_catalog}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
     networks:
       - vidasalud-network
     restart: unless-stopped
@@ -105,14 +270,18 @@
       - "8084:8084"
     environment:
       - SERVER_PORT=8084
-      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_HOST=rabbitmq-1
       - RABBITMQ_PORT=5672
       - RABBITMQ_USER=guest
       - RABBITMQ_PASS=guest
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - SPRING_RABBITMQ_ADDRESSES=rabbitmq-1:5672,rabbitmq-2:5672
+      - KAFKA_BOOTSTRAP_SERVERS=kafka-1:29092,kafka-2:29092,kafka-3:29092
     depends_on:
-      - rabbitmq
-      - kafka
+      - rabbitmq-1
+      - rabbitmq-2
+      - kafka-1
+      - kafka-2
+      - kafka-3
     networks:
       - vidasalud-network
     restart: unless-stopped
@@ -126,14 +295,18 @@
       - "8085:8085"
     environment:
       - SERVER_PORT=8085
-      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_HOST=rabbitmq-1
       - RABBITMQ_PORT=5672
       - RABBITMQ_USER=guest
       - RABBITMQ_PASS=guest
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - SPRING_RABBITMQ_ADDRESSES=rabbitmq-1:5672,rabbitmq-2:5672
+      - KAFKA_BOOTSTRAP_SERVERS=kafka-1:29092,kafka-2:29092,kafka-3:29092
     depends_on:
-      - rabbitmq
-      - kafka
+      - rabbitmq-1
+      - rabbitmq-2
+      - kafka-1
+      - kafka-2
+      - kafka-3
     networks:
       - vidasalud-network
     restart: unless-stopped
