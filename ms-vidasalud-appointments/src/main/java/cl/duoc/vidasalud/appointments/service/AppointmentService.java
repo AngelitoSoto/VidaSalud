@@ -16,10 +16,14 @@ import java.util.UUID;
 import cl.duoc.vidasalud.appointments.repository.AppointmentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -34,7 +38,24 @@ public class AppointmentService {
 
     @Transactional(readOnly = true)
     public List<AppointmentResponseDTO> getAllAppointments(AppointmentStatus status, String patientId, LocalDateTime from, LocalDateTime to) {
-        return appointmentRepository.findWithFilters(status, patientId, from, to)
+        Specification<Appointment> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (patientId != null && !patientId.isBlank()) {
+                predicates.add(cb.equal(root.get("patientId"), patientId));
+            }
+            if (from != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("appointmentDate"), from));
+            }
+            if (to != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("appointmentDate"), to));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return appointmentRepository.findAll(spec, Sort.by(Sort.Direction.ASC, "appointmentDate"))
                 .stream()
                 .map(AppointmentResponseDTO::fromEntity)
                 .collect(Collectors.toList());

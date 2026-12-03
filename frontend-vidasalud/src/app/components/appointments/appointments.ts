@@ -59,7 +59,8 @@ export class AppointmentsComponent implements OnInit {
       next: (dtos: AppointmentDto[]) => {
         this.loading = false;
         if (dtos && dtos.length > 0) {
-          this.appointments = dtos.map(dto => ({
+          const sorted = [...dtos].sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+          this.appointments = sorted.map(dto => ({
             id: dto.id ? dto.id.toString() : '0',
             paciente: dto.patientName,
             rut: dto.patientRut || 'Sin RUT',
@@ -87,6 +88,10 @@ export class AppointmentsComponent implements OnInit {
   createAppointment() {
     if (!this.newAppointment.paciente || !this.newAppointment.rut) return;
 
+    const localIsoDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 19);
+
     const dto: Partial<AppointmentDto> = {
       patientId: 'PAC-' + Math.floor(100 + Math.random() * 900),
       patientName: this.newAppointment.paciente,
@@ -94,19 +99,31 @@ export class AppointmentsComponent implements OnInit {
       serviceId: 'SRV-01',
       serviceName: this.newAppointment.prestacion,
       boxId: this.newAppointment.box,
-      appointmentDate: new Date().toISOString(),
+      appointmentDate: localIsoDate,
       reason: 'Solicitud desde Portal VidaSalud'
     };
 
     this.appointmentsService.createAppointment(dto).subscribe({
       next: (created) => {
+        if (created && created.id) {
+          const newItem: Appointment = {
+            id: created.id.toString(),
+            paciente: created.patientName,
+            rut: created.patientRut || 'Sin RUT',
+            prestacion: created.serviceName,
+            box: created.boxId || 'Sin asignar',
+            fecha: created.appointmentDate ? created.appointmentDate.replace('T', ' ').substring(0, 16) : localIsoDate.replace('T', ' ').substring(0, 16),
+            status: created.status || 'SOLICITADA'
+          };
+          this.appointments = [newItem, ...this.appointments.filter(a => a.id !== newItem.id)];
+        }
         this.loadAppointments();
         this.newAppointment = { paciente: '', rut: '', prestacion: 'Medicina General', box: 'Box 01 Med. General', fecha: '' };
         this.showForm = false;
         this.cdr.detectChanges();
       },
       error: (err) => {
-        // Fallback local
+        console.warn('Error al crear atención en backend, usando respaldo local:', err);
         const localCreated: Appointment = {
           id: (this.appointments.length + 1).toString(),
           paciente: this.newAppointment.paciente,
